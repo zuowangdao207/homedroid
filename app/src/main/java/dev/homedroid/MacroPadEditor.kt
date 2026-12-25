@@ -11,7 +11,7 @@ import org.json.JSONObject
 import java.util.UUID
 
 /** Native, draft-only editor. A cancelled sheet never mutates the saved deck. */
-// Matches MobileUi's programmatic English UI; labels include user-defined names.
+// Labels need runtime string lookups so the editor follows the app language.
 @SuppressLint("SetTextI18n")
 internal class MacroPadEditor(
     private val ctx: Context,
@@ -22,6 +22,7 @@ internal class MacroPadEditor(
     private val assets: MacroAssets,
     private val pickAsset: (kind: String, square: Boolean, then: (String) -> Unit) -> Unit,
 ) {
+    private fun s(id: Int, vararg args: Any) = ctx.getString(id, *args)
     private fun objects(a: JSONArray) = (0 until a.length()).map { a.getJSONObject(it) }
     private fun choice(parent: LinearLayout, title: String, values: List<Pair<String, String>>, initial: String): () -> String {
         var selected = initial
@@ -57,24 +58,25 @@ internal class MacroPadEditor(
     private fun icon(parent: LinearLayout, initial: String): () -> String {
         var selected = initial
         lateinit var button: TextView
-        button = ui.button("Icon · $selected", ButtonKind.Tonal, MacroIcons.get(selected)) {
-            val sheet = ui.sheet("Choose an icon", "${MacroIcons.list.size} line icons that adapt to your key's colors")
-            val query = ui.field(sheet.body, "Search", "", hint = "mic, volume, game, mail…")
+        button = ui.button(s(R.string.mp_icon_caption, MacroIcons.label(ctx, selected)), ButtonKind.Tonal, MacroIcons.get(selected)) {
+            val sheet = ui.sheet(s(R.string.mp_icon_title), s(R.string.mp_icon_subtitle, MacroIcons.list.size))
+            val query = ui.field(sheet.body, s(R.string.mp_search), "", hint = s(R.string.mp_search_hint))
             val results = ui.column(); sheet.body.addView(results)
             fun draw(text: String) {
                 results.removeAllViews()
                 val found = MacroIcons.search(text)
-                if (found.isEmpty()) results.addView(ui.text("No icons match \"$text\".", TypeStyle.BodyMedium, ui.p.onSurfaceVariant), ui.lp(top = 16))
+                if (found.isEmpty()) results.addView(ui.text(s(R.string.mp_no_icons, text), TypeStyle.BodyMedium, ui.p.onSurfaceVariant), ui.lp(top = 16))
                 found.chunked(4).forEach { icons ->
                     val row = ui.row()
                     icons.forEach { entry ->
+                        val label = MacroIcons.label(ctx, entry.name)
                         row.addView(ui.column().apply {
                             gravity = Gravity.CENTER; setPadding(0, ui.dp(8), 0, ui.dp(8))
                             background = ui.ripple(ui.shape(if (entry.name == selected) ui.p.primaryContainer else ui.p.surfaceHigh, 16), ui.shape(Color.WHITE, 16))
                             addView(ui.icon(entry.icon, ui.p.onSurface, 26))
-                            addView(ui.text(entry.name, TypeStyle.LabelSmall).apply { gravity = Gravity.CENTER; maxLines = 1 }, ui.lp(top = 6))
-                            contentDescription = entry.name; isFocusable = true; ui.role(this, "android.widget.Button")
-                            setOnClickListener { selected = entry.name; button.text = "Icon · ${entry.name}"; sheet.close() }
+                            addView(ui.text(label, TypeStyle.LabelSmall).apply { gravity = Gravity.CENTER; maxLines = 1 }, ui.lp(top = 6))
+                            contentDescription = label; isFocusable = true; ui.role(this, "android.widget.Button")
+                            setOnClickListener { selected = entry.name; button.text = s(R.string.mp_icon_caption, MacroIcons.label(ctx, entry.name)); sheet.close() }
                         }, ui.lp(0, ui.dp(76), 1f, start = 3, end = 3))
                     }
                     repeat(4 - icons.size) { row.addView(android.view.View(ctx), ui.lp(0, 1, 1f, start = 3, end = 3)) }
@@ -96,48 +98,48 @@ internal class MacroPadEditor(
     private fun imageIcon(parent: LinearLayout, initial: String): () -> String {
         var selected = initial.takeIf { it.isNotEmpty() && assets.has(it, "image") }.orEmpty()
         lateinit var pick: TextView; lateinit var clear: TextView
-        fun refresh() { pick.text = if (selected.isEmpty()) "Image icon · none" else "Image icon · custom"; clear.visibility = if (selected.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE }
+        fun refresh() { pick.text = s(if (selected.isEmpty()) R.string.mp_image_icon_none else R.string.mp_image_icon_custom); clear.visibility = if (selected.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE }
         pick = ui.button("", ButtonKind.Tonal, Icon.Image) { pickAsset("image", true) { id -> selected = id; refresh() } }
-        clear = ui.button("Remove image icon", ButtonKind.Text, Icon.Close) { selected = ""; refresh() }
+        clear = ui.button(s(R.string.mp_remove_image_icon), ButtonKind.Text, Icon.Close) { selected = ""; refresh() }
         parent.addView(pick, ui.lp(top = 12)); parent.addView(clear); refresh()
-        parent.addView(ui.text("An image replaces the line icon and emoji. It is cropped to a square and keeps its own colors.", TypeStyle.BodySmall, ui.p.onSurfaceVariant), ui.lp(top = 4))
+        parent.addView(ui.text(s(R.string.mp_image_icon_help), TypeStyle.BodySmall, ui.p.onSurfaceVariant), ui.lp(top = 4))
         return { selected }
     }
 
     fun show(original: JSONObject?, row: Int, col: Int, commit: (JSONObject?) -> Boolean) {
-        val sheet = ui.sheet(if (original == null) "Create a key" else "Edit key", "Make it yours · changes apply when you save")
+        val sheet = ui.sheet(s(if (original == null) R.string.mp_create_key else R.string.mp_edit_key), s(R.string.mp_editor_subtitle))
         val draft = original?.let { JSONObject(it.toString()) } ?: JSONObject().put("id", "b-${UUID.randomUUID()}").put("row", row).put("col", col)
-        val label = ui.field(sheet.body, "Label", draft.optString("label", "New key"))
+        val label = ui.field(sheet.body, s(R.string.mp_label), draft.optString("label", s(R.string.mp_new_key)))
         val selectedIcon = icon(sheet.body, draft.optString("icon", "star"))
-        val emoji = ui.field(sheet.body, "Emoji (optional)", if (draft.isNull("emoji")) "" else draft.optString("emoji"), supporting = "An emoji replaces the line icon. Clear it to use the icon.")
+        val emoji = ui.field(sheet.body, s(R.string.mp_emoji), if (draft.isNull("emoji")) "" else draft.optString("emoji"), supporting = s(R.string.mp_emoji_help))
         val image = imageIcon(sheet.body, draft.optString("image"))
-        val background = color(sheet.body, "Key color", draft.optString("color", "#285A78"))
-        val foreground = color(sheet.body, "Text color", draft.optString("textColor", "#FFFFFF"))
-        val textSize = ui.field(sheet.body, "Label size · optional", if (draft.has("textSize")) draft.optInt("textSize").toString() else "", numeric = true, supporting = "6–40 sp. Leave empty to fit the label automatically.")
-        val align = choice(sheet.body, "Content alignment", listOf("" to "Default", "center" to "Center", "start" to "Start", "end" to "End"), draft.optString("align"))
-        val enabled = choice(sheet.body, "Button", listOf("yes" to "Enabled", "no" to "Disabled"), if (draft.optBoolean("disabled")) "no" else "yes")
+        val background = color(sheet.body, s(R.string.mp_key_color), draft.optString("color", "#285A78"))
+        val foreground = color(sheet.body, s(R.string.mp_text_color), draft.optString("textColor", "#FFFFFF"))
+        val textSize = ui.field(sheet.body, s(R.string.mp_label_size), if (draft.has("textSize")) draft.optInt("textSize").toString() else "", numeric = true, supporting = s(R.string.mp_label_size_help))
+        val align = choice(sheet.body, s(R.string.mp_alignment), listOf("" to s(R.string.mp_default), "center" to s(R.string.mp_center), "start" to s(R.string.mp_start), "end" to s(R.string.mp_end)), draft.optString("align"))
+        val enabled = choice(sheet.body, s(R.string.mp_button_state), listOf("yes" to s(R.string.mp_enabled), "no" to s(R.string.mp_disabled)), if (draft.optBoolean("disabled")) "no" else "yes")
         val action = actionForm(sheet.body, draft.optJSONObject("action") ?: JSONObject().put("kind", "media").put("key", "play_pause"))
-        val targets = listOf("" to "All connected computers") + objects(computers).map { it.getString("id") to it.getString("name") }
+        val targets = listOf("" to s(R.string.mp_all_computers)) + objects(computers).map { it.getString("id") to it.getString("name") }
         val existingTarget = draft.optString("computer").takeUnless { draft.isNull("computer") }.orEmpty()
             .ifEmpty { draft.optJSONObject("action")?.let { if (it.isNull("computer")) "" else it.optString("computer") }.orEmpty() }
-        val target = choice(sheet.body, "Computer", targets + if (existingTarget.isNotEmpty() && targets.none { it.first == existingTarget }) listOf(existingTarget to "Unpaired computer ($existingTarget)") else emptyList(), existingTarget)
+        val target = choice(sheet.body, s(R.string.mp_computer), targets + if (existingTarget.isNotEmpty() && targets.none { it.first == existingTarget }) listOf(existingTarget to s(R.string.mp_unpaired_computer, existingTarget)) else emptyList(), existingTarget)
         val toggle = draft.optJSONObject("toggle")
-        val hasToggle = choice(sheet.body, "Toggle appearance", listOf("no" to "Off", "yes" to "After successful presses"), if (toggle == null) "no" else "yes")
-        val toggleLabel = ui.field(sheet.body, "Toggle label", toggle?.optString("label").orEmpty())
+        val hasToggle = choice(sheet.body, s(R.string.mp_toggle_appearance), listOf("no" to s(R.string.mp_off), "yes" to s(R.string.mp_after_presses)), if (toggle == null) "no" else "yes")
+        val toggleLabel = ui.field(sheet.body, s(R.string.mp_toggle_label), toggle?.optString("label").orEmpty())
         val toggleIcon = icon(sheet.body, toggle?.optString("icon") ?: "check")
-        val toggleColor = color(sheet.body, "Toggle color", toggle?.optString("color") ?: "#23765A")
-        sheet.body.addView(ui.text("Toggle appearance is local feedback, not the computer's actual mute or playback state.", TypeStyle.BodySmall, ui.p.onSurfaceVariant), ui.lp(top = 12))
-        if (original != null) sheet.body.addView(ui.button("Remove key", ButtonKind.DangerText, Icon.Trash) {
-            val confirm = ui.sheet("Remove this key?", original.optString("label"))
-            confirm.actions("Remove", ButtonKind.Danger) { if (commit(null)) { sheet.close(); true } else false }; confirm.show()
+        val toggleColor = color(sheet.body, s(R.string.mp_toggle_color), toggle?.optString("color") ?: "#23765A")
+        sheet.body.addView(ui.text(s(R.string.mp_toggle_help), TypeStyle.BodySmall, ui.p.onSurfaceVariant), ui.lp(top = 12))
+        if (original != null) sheet.body.addView(ui.button(s(R.string.mp_remove_key), ButtonKind.DangerText, Icon.Trash) {
+            val confirm = ui.sheet(s(R.string.mp_remove_key_title), original.optString("label"))
+            confirm.actions(s(R.string.mp_remove), ButtonKind.Danger) { if (commit(null)) { sheet.close(); true } else false }; confirm.show()
         }, ui.lp(top = 16))
-        sheet.actions("Save key") {
+        sheet.actions(s(R.string.mp_save_key)) {
             val a = action().apply { remove("computer") }
             draft.put("label", label.value).put("icon", selectedIcon()).put("emoji", emoji.value.takeIf { it.isNotBlank() } ?: JSONObject.NULL)
                 .put("color", background()).put("textColor", foreground()).put("action", a)
                 .put("computer", target().takeIf { it.isNotEmpty() } ?: JSONObject.NULL).put("disabled", enabled() == "no")
             image().let { if (it.isEmpty()) draft.remove("image") else draft.put("image", it) }
-            textSize.value.trim().let { if (it.isEmpty()) draft.remove("textSize") else draft.put("textSize", it.toIntOrNull() ?: throw IllegalArgumentException("Label size must be 6–40")) }
+            textSize.value.trim().let { if (it.isEmpty()) draft.remove("textSize") else draft.put("textSize", it.toIntOrNull() ?: throw IllegalArgumentException(s(R.string.mp_label_size_error))) }
             align().let { if (it.isEmpty()) draft.remove("align") else draft.put("align", it) }
             if (hasToggle() == "yes") draft.put("toggle", (toggle?.let { JSONObject(it.toString()) } ?: JSONObject()).put("label", toggleLabel.value).put("icon", toggleIcon()).put("color", toggleColor()))
             else draft.remove("toggle")
@@ -147,9 +149,39 @@ internal class MacroPadEditor(
         sheet.show()
     }
 
-    private val names = mapOf("hotkey" to "Keyboard shortcut", "key" to "Single key", "text" to "Type text", "media" to "Media control",
-        "open" to "Open URL, file or folder", "launch" to "Launch an app", "command" to "Run a command", "mouse" to "Mouse input",
-        "sequence" to "Sequence of actions", "page" to "Go to page", "profile" to "Switch profile", "back" to "Previous page", "http" to "HTTP request from phone")
+    private fun kindName(kind: String): String = s(when (kind) {
+        "hotkey" -> R.string.mp_act_hotkey
+        "key" -> R.string.mp_act_key
+        "text" -> R.string.mp_act_text
+        "media" -> R.string.mp_act_media
+        "open" -> R.string.mp_act_open
+        "launch" -> R.string.mp_act_launch
+        "command" -> R.string.mp_act_command
+        "mouse" -> R.string.mp_act_mouse
+        "sequence" -> R.string.mp_act_sequence
+        "page" -> R.string.mp_act_page
+        "profile" -> R.string.mp_act_profile
+        "back" -> R.string.mp_act_back
+        "http" -> R.string.mp_act_http
+        else -> R.string.mp_unknown_action
+    })
+    private fun mediaName(key: String): String = when (key) {
+        "play_pause" -> s(R.string.mp_media_play_pause)
+        "next" -> s(R.string.mp_media_next)
+        "previous" -> s(R.string.mp_media_previous)
+        "stop" -> s(R.string.mp_media_stop)
+        "volume_up" -> s(R.string.mp_media_volume_up)
+        "volume_down" -> s(R.string.mp_media_volume_down)
+        "mute" -> s(R.string.mp_media_mute)
+        else -> key.replace('_', ' ')
+    }
+    private fun mouseName(action: String): String = when (action) {
+        "click" -> s(R.string.mp_mouse_click)
+        "right_click" -> s(R.string.mp_mouse_right_click)
+        "move" -> s(R.string.mp_mouse_move)
+        "scroll" -> s(R.string.mp_mouse_scroll)
+        else -> action.replace('_', ' ')
+    }
 
     /** Each form returns its draft; nested sequence sheets use the very same friendly forms. */
     private fun actionForm(parent: LinearLayout, initial: JSONObject, depth: Int = 0): () -> JSONObject {
@@ -157,12 +189,15 @@ internal class MacroPadEditor(
         val form = ui.column()
         var read: () -> JSONObject = { initial }
         lateinit var picker: TextView
-        fun draw(seed: JSONObject) { form.removeAllViews(); read = fields(form, seed, depth) }
-        picker = ui.button("Action · ${names[kind]}", ButtonKind.Tonal, Icon.Bolt) {
-            val sheet = ui.sheet("What should this key do?")
+        fun draw(seed: JSONObject) {
+            form.removeAllViews(); read = fields(form, seed, depth)
+            if (::picker.isInitialized) picker.text = s(R.string.mp_action_caption, kindName(seed.optString("kind", kind)))
+        }
+        picker = ui.button(s(R.string.mp_action_caption, kindName(kind)), ButtonKind.Tonal, Icon.Bolt) {
+            val sheet = ui.sheet(s(R.string.mp_action_choose))
             MacroPadsCore.kinds.filter { (depth == 0 || it !in MacroPadsCore.localKinds) && (depth < 3 || it != "sequence") }.forEach { next ->
-                sheet.body.addView(ui.button(names.getValue(next), ButtonKind.Text) {
-                    if (kind != next) { kind = next; picker.text = "Action · ${names[kind]}"; draw(JSONObject().put("kind", kind)) }
+                sheet.body.addView(ui.button(kindName(next), ButtonKind.Text) {
+                    if (kind != next) { kind = next; draw(JSONObject().put("kind", kind)) }
                     sheet.close()
                 }, ui.lp(top = 4))
             }
@@ -182,7 +217,7 @@ internal class MacroPadEditor(
                 val keys = a.optJSONArray("keys") ?: JSONArray()
                 val selected = (0 until keys.length()).map { keys.getString(it) }.toMutableSet()
                 val mods = listOf("ctrl", "shift", "alt", "meta")
-                parent.addView(ui.text("Shortcut modifiers", TypeStyle.LabelLarge), ui.lp(top = 16))
+                parent.addView(ui.text(s(R.string.mp_shortcut_modifiers), TypeStyle.LabelLarge), ui.lp(top = 16))
                 val row = ui.row()
                 mods.forEach { mod ->
                     lateinit var chip: TextView
@@ -191,34 +226,34 @@ internal class MacroPadEditor(
                     chip.isSelected = mod in selected; row.addView(chip, ui.lp(0, -2, 1f, end = 4))
                 }
                 parent.addView(row, ui.lp(top = 8))
-                val key = ui.field(parent, "Key", selected.filter { it !in mods }.joinToString(","), supporting = "For example m, enter, f5, or printscreen. Separate extra keys with commas.")
+                val key = ui.field(parent, s(R.string.mp_key), selected.filter { it !in mods }.joinToString(","), supporting = s(R.string.mp_key_help))
                 return { base().put("keys", JSONArray(mods.filter { it in selected } + key.value.split(',').map { it.trim() }.filter { it.isNotEmpty() })) }
             }
             "key" -> {
-                val key = field("Key name", "key", "enter"); val repeat = field("Repeat · 1–100", "repeat", "1")
+                val key = field(s(R.string.mp_key_name), "key", "enter"); val repeat = field(s(R.string.mp_repeat), "repeat", "1")
                 return { base().put("key", key.value.trim()).put("repeat", repeat.value.toInt()) }
             }
             "media" -> {
-                val media = choice(parent, "Media key", MacroPadsCore.mediaKeys.map { it to it.replace('_', ' ') }, a.optString("key", "play_pause"))
+                val media = choice(parent, s(R.string.mp_media_key), MacroPadsCore.mediaKeys.map { it to mediaName(it) }, a.optString("key", "play_pause"))
                 return { base().put("key", media()) }
             }
-            "text" -> { val text = field("Text to type", "text", multiline = true); return { base().put("text", text.value) } }
-            "open" -> { val target = field("URL, file or folder", "target"); return { base().put("target", target.value) } }
+            "text" -> { val text = field(s(R.string.mp_text_to_type), "text", multiline = true); return { base().put("text", text.value) } }
+            "open" -> { val target = field(s(R.string.mp_url_file), "target"); return { base().put("target", target.value) } }
             "launch" -> {
-                val path = field("Application path on the computer", "path")
+                val path = field(s(R.string.mp_app_path), "path")
                 val args = a.optJSONArray("args") ?: JSONArray()
-                val arguments = ui.field(parent, "Arguments · one per line", (0 until args.length()).joinToString("\n") { args.getString(it) }, multiline = true)
+                val arguments = ui.field(parent, s(R.string.mp_args), (0 until args.length()).joinToString("\n") { args.getString(it) }, multiline = true)
                 return { base().put("path", path.value).put("args", JSONArray(if (arguments.value.isEmpty()) emptyList<String>() else arguments.value.lines())) }
             }
             "command" -> {
-                parent.addView(ui.text("The computer must enable Allow commands before this action can run.", TypeStyle.BodySmall, ui.p.onSurfaceVariant), ui.lp(top = 12))
-                val command = field("Command", "command", multiline = true)
-                val shell = choice(parent, "Run through shell", listOf("no" to "No", "yes" to "Yes"), if (a.optBoolean("shell")) "yes" else "no")
+                parent.addView(ui.text(s(R.string.mp_command_help), TypeStyle.BodySmall, ui.p.onSurfaceVariant), ui.lp(top = 12))
+                val command = field(s(R.string.mp_command), "command", multiline = true)
+                val shell = choice(parent, s(R.string.mp_shell), listOf("no" to s(R.string.mp_no), "yes" to s(R.string.mp_yes)), if (a.optBoolean("shell")) "yes" else "no")
                 return { base().put("command", command.value).put("shell", shell() == "yes") }
             }
             "mouse" -> {
-                val action = choice(parent, "Mouse action", listOf("click", "right_click", "move", "scroll").map { it to it.replace('_', ' ') }, a.optString("action", "click"))
-                val x = field("X · for move", "x", "0"); val y = field("Y · for move", "y", "0"); val dy = field("Scroll amount", "dy", "1")
+                val action = choice(parent, s(R.string.mp_mouse_action), listOf("click", "right_click", "move", "scroll").map { it to mouseName(it) }, a.optString("action", "click"))
+                val x = field(s(R.string.mp_x_move), "x", "0"); val y = field(s(R.string.mp_y_move), "y", "0"); val dy = field(s(R.string.mp_scroll_amount), "dy", "1")
                 return { base().put("action", action()).apply {
                     if (action() == "move") { put("x", x.value.toInt()); put("y", y.value.toInt()) }
                     if (action() == "scroll") put("dy", dy.value.toInt())
@@ -227,16 +262,16 @@ internal class MacroPadEditor(
             "page", "profile" -> {
                 val entries = if (kind == "page") profile.getJSONArray("pages") else model.getJSONArray("profiles")
                 val values = objects(entries).map { it.getString("id") to it.getString("name") }
-                val selected = choice(parent, "Destination", values, a.optString(kind, values.first().first))
+                val selected = choice(parent, s(R.string.mp_destination), values, a.optString(kind, values.first().first))
                 return { base().put(kind, selected()) }
             }
             "back" -> {
-                parent.addView(ui.text("Returns to the previous page or profile visited using a navigation key.", TypeStyle.BodySmall), ui.lp(top = 12))
+                parent.addView(ui.text(s(R.string.mp_back_help), TypeStyle.BodySmall), ui.lp(top = 12))
                 return ::base
             }
             "http" -> {
-                val method = choice(parent, "HTTP method", listOf("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD").map { it to it }, a.optString("method", "POST"))
-                val url = field("HTTP or HTTPS URL", "url"); val body = field("Body (optional JSON)", "body", multiline = true)
+                val method = choice(parent, s(R.string.mp_http_method), listOf("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD").map { it to it }, a.optString("method", "POST"))
+                val url = field(s(R.string.mp_http_url), "url"); val body = field(s(R.string.mp_body), "body", multiline = true)
                 return { base().put("method", method()).put("url", url.value.trim()).put("body", body.value) }
             }
             "sequence" -> {
@@ -244,13 +279,13 @@ internal class MacroPadEditor(
                 val list = ui.column(); parent.addView(list)
                 lateinit var redraw: () -> Unit
                 fun edit(index: Int?) {
-                    val sheet = ui.sheet(if (index == null) "Add sequence step" else "Edit step ${index + 1}")
+                    val sheet = ui.sheet(if (index == null) s(R.string.mp_add_step_title) else s(R.string.mp_edit_step, (index ?: 0) + 1))
                     val original = index?.let { steps[it] } ?: JSONObject().put("kind", "key").put("key", "enter")
-                    val delay = ui.field(sheet.body, "Delay before step · milliseconds", original.optInt("delayMs", 0).toString(), numeric = true)
+                    val delay = ui.field(sheet.body, s(R.string.mp_step_delay), original.optInt("delayMs", 0).toString(), numeric = true)
                     val action = actionForm(sheet.body, original, depth + 1)
-                    sheet.actions("Save step") {
+                    sheet.actions(s(R.string.mp_save_step)) {
                         val updated = action().put("delayMs", delay.value.toInt()); MacroPadsCore.validateAction(updated, depth + 1)
-                        if (index == null) { require(steps.size < 32) { "Use at most 32 steps" }; steps.add(updated) } else steps[index] = updated
+                        if (index == null) { require(steps.size < 32) { s(R.string.mp_max_steps) }; steps.add(updated) } else steps[index] = updated
                         redraw(); true
                     }; sheet.show()
                 }
@@ -258,17 +293,17 @@ internal class MacroPadEditor(
                     list.removeAllViews()
                     steps.forEachIndexed { index, step ->
                         val row = ui.row()
-                        row.addView(ui.button("${index + 1}. ${names[step.getString("kind")]} · ${step.optInt("delayMs")} ms", ButtonKind.Tonal) { edit(index) }, ui.lp(0, -2, 1f))
-                        row.addView(ui.iconButton(Icon.ChevronDown, "Move step down") { if (index < steps.lastIndex) { val next = steps.removeAt(index); steps.add(index + 1, next); redraw() } })
-                        row.addView(ui.iconButton(Icon.Trash, "Remove step") { steps.removeAt(index); redraw() })
+                        row.addView(ui.button("${index + 1}. ${kindName(step.getString("kind"))} · ${step.optInt("delayMs")} ms", ButtonKind.Tonal) { edit(index) }, ui.lp(0, -2, 1f))
+                        row.addView(ui.iconButton(Icon.ChevronDown, s(R.string.mp_move_step_down)) { if (index < steps.lastIndex) { val next = steps.removeAt(index); steps.add(index + 1, next); redraw() } })
+                        row.addView(ui.iconButton(Icon.Trash, s(R.string.mp_remove_step)) { steps.removeAt(index); redraw() })
                         list.addView(row, ui.lp(top = 8))
                     }
                 }
                 redraw()
-                parent.addView(ui.button("Add step", ButtonKind.Text, Icon.Plus) { edit(null) }, ui.lp(top = 8))
+                parent.addView(ui.button(s(R.string.mp_add_step), ButtonKind.Text, Icon.Plus) { edit(null) }, ui.lp(top = 8))
                 return { base().put("steps", JSONArray(steps)) }
             }
-            else -> error("Unknown action kind")
+            else -> throw IllegalArgumentException(s(R.string.mp_unknown_action))
         }
     }
 }

@@ -1,5 +1,6 @@
 package dev.homedroid
 
+import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
@@ -131,7 +132,10 @@ object MacroPadsCore {
         if (!o.has("look") || o.isNull("look")) return
         MacroLookCore.validate(o.optJSONObject("look") ?: throw IllegalArgumentException("look must be an object"), exists)
     }
-    fun starter(): JSONObject {
+    fun starter(ctx: Context? = null): JSONObject {
+        val locales = ctx?.resources?.configuration?.locales
+        val chinese = locales != null && locales.size() > 0 && locales.get(0).language.startsWith("zh")
+        fun l(english: String, chineseText: String) = if (chinese) chineseText else english
         val buttons = JSONArray()
         fun add(label: String, icon: String, a: JSONObject, color: String = "#285A78", disabled: Boolean = false) {
             val i = buttons.length()
@@ -140,16 +144,19 @@ object MacroPadsCore {
         }
         fun media(k: String) = JSONObject().put("kind", "media").put("key", k)
         fun hotkey(vararg keys: String) = JSONObject().put("kind", "hotkey").put("keys", JSONArray(keys.toList()))
-        add("Play / pause", "play", media("play_pause")); add("Previous", "previous", media("previous")); add("Next", "next", media("next"))
-        add("Mute mic", "mic-off", hotkey("ctrl", "shift", "m"), "#67509B")
-        buttons.getJSONObject(3).put("toggle", JSONObject().put("label", "Unmute mic").put("icon", "mic").put("color", "#A53E54"))
-        add("Screenshot", "screenshot", JSONObject().put("kind", "key").put("key", "printscreen"))
-        add("Volume down", "volume-down", media("volume_down")); add("Volume up", "volume-up", media("volume_up")); add("Mute", "volume-mute", media("mute"))
-        add("Lock screen", "lock", hotkey("meta", "l"), "#67509B")
-        add("Browser", "browser", JSONObject().put("kind", "open").put("target", "https://example.com"))
-        add("Copy", "copy", hotkey("ctrl", "c")); add("Paste", "paste", hotkey("ctrl", "v")); add("Undo", "undo", hotkey("ctrl", "z")); add("Redo", "redo", hotkey("ctrl", "shift", "z"))
+        add(l("Play / pause", "播放 / 暂停"), "play", media("play_pause"))
+        add(l("Previous", "上一曲"), "previous", media("previous")); add(l("Next", "下一曲"), "next", media("next"))
+        add(l("Mute mic", "麦克风静音"), "mic-off", hotkey("ctrl", "shift", "m"), "#67509B")
+        buttons.getJSONObject(3).put("toggle", JSONObject().put("label", l("Unmute mic", "取消麦克风静音")).put("icon", "mic").put("color", "#A53E54"))
+        add(l("Screenshot", "截屏"), "screenshot", JSONObject().put("kind", "key").put("key", "printscreen"))
+        add(l("Volume down", "音量减"), "volume-down", media("volume_down")); add(l("Volume up", "音量加"), "volume-up", media("volume_up"))
+        add(l("Mute", "静音"), "volume-mute", media("mute"))
+        add(l("Lock screen", "锁屏"), "lock", hotkey("meta", "l"), "#67509B")
+        add(l("Browser", "浏览器"), "browser", JSONObject().put("kind", "open").put("target", "https://example.com"))
+        add(l("Copy", "复制"), "copy", hotkey("ctrl", "c")); add(l("Paste", "粘贴"), "paste", hotkey("ctrl", "v"))
+        add(l("Undo", "撤销"), "undo", hotkey("ctrl", "z")); add(l("Redo", "重做"), "redo", hotkey("ctrl", "shift", "z"))
         add("Home Assistant", "light", JSONObject().put("kind", "http").put("method", "POST").put("url", "http://homeassistant.local:8123/api/webhook/REPLACE_ME").put("body", ""), "#806331", true)
-        return JSONObject().put("version", MacroLookCore.VERSION).put("profiles", JSONArray().put(JSONObject().put("id", "p-default").put("name", "Everyday")
-            .put("rows", 3).put("cols", 5).put("pages", JSONArray().put(JSONObject().put("id", "pg-1").put("name", "Main").put("buttons", buttons)))))
+        return JSONObject().put("version", MacroLookCore.VERSION).put("profiles", JSONArray().put(JSONObject().put("id", "p-default").put("name", l("Everyday", "日常"))
+            .put("rows", 3).put("cols", 5).put("pages", JSONArray().put(JSONObject().put("id", "pg-1").put("name", l("Main", "主页")).put("buttons", buttons)))))
     }
 }

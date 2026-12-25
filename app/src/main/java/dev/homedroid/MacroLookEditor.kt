@@ -26,6 +26,7 @@ internal class MacroLookEditor(
 ) {
     private var scope = 0
     private lateinit var body: LinearLayout
+    private fun s(id: Int, vararg args: Any) = ui.activity.getString(id, *args)
     private fun owner(): JSONObject = when (scope) { 1 -> profile; 2 -> page; else -> model }
     private fun look(): JSONObject = owner().optJSONObject("look") ?: JSONObject().also { owner().put("look", it) }
     private fun group(name: String): JSONObject = look().optJSONObject(name) ?: JSONObject().also { look().put(name, it) }
@@ -43,11 +44,11 @@ internal class MacroLookEditor(
     private fun num(group: String, key: String, default: Int) = (get(group, key) as? Number)?.toInt() ?: default
 
     fun show(onSave: (JSONObject) -> Boolean, onCancel: () -> Unit) {
-        val sheet = ui.sheet("Deck appearance", "Changes preview live behind this sheet")
+        val sheet = ui.sheet(s(R.string.ml_title), s(R.string.ml_subtitle))
         body = sheet.body
         sheet.onClosed = onCancel
         build()
-        sheet.actions("Save look") { onSave(model) }
+        sheet.actions(s(R.string.ml_save)) { onSave(model) }
         sheet.show()
     }
 
@@ -108,10 +109,14 @@ internal class MacroLookEditor(
 
     private fun build() {
         body.removeAllViews()
-        body.addView(ui.segmented(listOf("Deck", "Profile", "Page"), scope) { scope = it; build() }.view, ui.lp(top = 8))
-        note(when (scope) { 1 -> "Applies to \"${profile.optString("name")}\" and overrides the deck look."; 2 -> "Applies to the page \"${page.optString("name")}\" only."; else -> "The default look of every profile and page." })
+        body.addView(ui.segmented(listOf(s(R.string.ml_seg_deck), s(R.string.ml_seg_profile), s(R.string.ml_seg_page)), scope) { scope = it; build() }.view, ui.lp(top = 8))
+        note(when (scope) {
+            1 -> s(R.string.ml_scope_profile, profile.optString("name"))
+            2 -> s(R.string.ml_scope_page, page.optString("name"))
+            else -> s(R.string.ml_scope_deck)
+        })
 
-        heading("Themes")
+        heading(s(R.string.ml_themes))
         val themes = ui.row()
         MacroLookCore.themes.forEach { t ->
             themes.addView(ui.chip(t.name) {
@@ -120,13 +125,13 @@ internal class MacroLookEditor(
         }
         body.addView(android.widget.HorizontalScrollView(ui.activity).apply { isHorizontalScrollBarEnabled = false; addView(themes) })
         val tag = owner().optJSONObject("look")?.optString("theme").orEmpty()
-        note(if (tag.isNotEmpty()) "Theme: ${MacroLookCore.theme(tag)?.name ?: tag}. Tweaking any option below makes it a custom look." else "Pick a theme, then tweak anything below.")
-        body.addView(ui.button("Reset to app default", ButtonKind.DangerText, Icon.Refresh) { owner().remove("look"); changed(); build() }, ui.lp(top = 4))
+        note(if (tag.isNotEmpty()) s(R.string.ml_theme_note_custom, MacroLookCore.theme(tag)?.name ?: tag) else s(R.string.ml_theme_note_pick))
+        body.addView(ui.button(s(R.string.ml_reset), ButtonKind.DangerText, Icon.Refresh) { owner().remove("look"); changed(); build() }, ui.lp(top = 4))
 
-        heading("Background")
+        heading(s(R.string.ml_background))
         val types = listOf("app", "color", "gradient", "image", "oled")
         val type = (get("bg", "type") as? String) ?: "app"
-        body.addView(ui.segmented(listOf("App", "Color", "Gradient", "Image", "OLED"), types.indexOf(type).coerceAtLeast(0)) { i ->
+        body.addView(ui.segmented(listOf(s(R.string.ml_bg_app), s(R.string.ml_bg_color), s(R.string.ml_bg_gradient), s(R.string.ml_bg_image), s(R.string.ml_bg_oled)), types.indexOf(type).coerceAtLeast(0)) { i ->
             when (types[i]) {
                 "app" -> { look().remove("bg"); look().remove("theme"); if (look().length() == 0) owner().remove("look"); changed() }
                 "color" -> { set("bg", "type", "color"); if (get("bg", "color") == null) set("bg", "color", "#101418") }
@@ -137,52 +142,59 @@ internal class MacroLookEditor(
             build()
         }.view, ui.lp(top = 8))
         when (type) {
-            "color" -> colorField("Background color", "bg", "color", "#101418")
+            "color" -> colorField(s(R.string.ml_bg_color_title), "bg", "color", "#101418")
             "gradient" -> {
                 val stops = (get("bg", "colors") as? JSONArray)?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: listOf("#1B2230", "#0E121A")
                 fun write(list: List<String?>) { val v = list.filterNotNull(); if (v.size >= 2) set("bg", "colors", JSONArray(v)) }
                 val edit = stops.toMutableList<String?>().also { while (it.size < 3) it.add(null) }
-                for (i in 0 until 3) colorField(if (i < 2) "Color ${i + 1}" else "Color 3 (optional)", "bg", "colors", edit[i]) { v -> edit[i] = v; write(edit) }
-                choiceButton("Angle", (0 until 8).map { (it * 45).toString() to "${it * 45}°" }, "bg", "angle", "135", then = { set("bg", "angle", it.toInt()); build() })
+                for (i in 0 until 3) colorField(if (i < 2) s(R.string.ml_grad_color, i + 1) else s(R.string.ml_grad_color_optional), "bg", "colors", edit[i]) { v -> edit[i] = v; write(edit) }
+                choiceButton(s(R.string.ml_angle), (0 until 8).map { (it * 45).toString() to "${it * 45}°" }, "bg", "angle", "135", then = { set("bg", "angle", it.toInt()); build() })
             }
             "image" -> {
                 val image = get("bg", "image") as? String
-                body.addView(ui.button(if (image == null) "Choose image from gallery" else "Change image", ButtonKind.Tonal, Icon.Image) {
+                body.addView(ui.button(s(if (image == null) R.string.ml_choose_image else R.string.ml_change_image), ButtonKind.Tonal, Icon.Image) {
                     pickAsset("image", false) { id -> set("bg", "image", id, rebuild = true) }
                 }, ui.lp(top = 12))
                 if (image != null) {
-                    slider("Blur", "bg", "blur", 0, 25, 0, "")
-                    slider("Dim", "bg", "dim", 0, 90, 0, "%")
-                } else note("The image is scaled to fit and stored on this phone.")
+                    slider(s(R.string.ml_blur), "bg", "blur", 0, 25, 0, "")
+                    slider(s(R.string.ml_dim), "bg", "dim", 0, 90, 0, "%")
+                } else note(s(R.string.ml_image_note))
             }
         }
 
-        heading("Font")
-        val families = listOf("system" to "System", "sans" to "Sans", "serif" to "Serif", "mono" to "Monospace", "rounded" to "Rounded", "condensed" to "Condensed", "custom" to "My font file…")
-        choiceButton("Family", families, "font", "family", "system", then = { v ->
+        heading(s(R.string.ml_font))
+        val families = listOf(
+            "system" to s(R.string.ml_family_system), "sans" to s(R.string.ml_family_sans), "serif" to s(R.string.ml_family_serif),
+            "mono" to s(R.string.ml_family_mono), "rounded" to s(R.string.ml_family_rounded), "condensed" to s(R.string.ml_family_condensed),
+            "custom" to s(R.string.ml_family_custom),
+        )
+        choiceButton(s(R.string.ml_family), families, "font", "family", "system", then = { v ->
             if (v == "custom") pickAsset("font", false) { id -> look().remove("theme"); group("font").put("family", "custom").put("custom", id); changed(); build() }
             else { group("font").remove("custom"); set("font", "family", v, rebuild = true) }
         })
-        if (get("font", "family") == "custom") note("Custom font file in use. Choose \"My font file…\" again to replace it.")
-        choiceButton("Weight", listOf(300, 400, 500, 600, 700, 800, 900).map { it.toString() to when (it) { 300 -> "Light"; 400 -> "Regular"; 500 -> "Medium"; 600 -> "Semibold"; 700 -> "Bold"; 800 -> "Extra bold"; else -> "Black" } },
-            "font", "weight", "500", then = { set("font", "weight", it.toInt(), rebuild = true) })
-        slider("Text size", "font", "scale", 50, 200, 100, "%")
-        choiceButton("Label position", listOf("below" to "Below the icon", "inside" to "Beside the icon", "none" to "Hidden"), "font", "position", "below")
-        colorField("Text color", "font", "color", null, "Leave empty to use each key's own text color.")
-        body.addView(ui.switchRow(null, "Uppercase labels", null, get("font", "upper") == true) { set("font", "upper", if (it) true else null) }.row.view, ui.lp(top = 8))
+        if (get("font", "family") == "custom") note(s(R.string.ml_custom_font_note))
+        choiceButton(s(R.string.ml_weight), listOf(300, 400, 500, 600, 700, 800, 900).map { it.toString() to when (it) {
+            300 -> s(R.string.ml_weight_light); 400 -> s(R.string.ml_weight_regular); 500 -> s(R.string.ml_weight_medium)
+            600 -> s(R.string.ml_weight_semibold); 700 -> s(R.string.ml_weight_bold); 800 -> s(R.string.ml_weight_extrabold)
+            else -> s(R.string.ml_weight_black)
+        } }, "font", "weight", "500", then = { set("font", "weight", it.toInt(), rebuild = true) })
+        slider(s(R.string.ml_text_size), "font", "scale", 50, 200, 100, "%")
+        choiceButton(s(R.string.ml_label_position), listOf("below" to s(R.string.ml_pos_below), "inside" to s(R.string.ml_pos_inside), "none" to s(R.string.ml_pos_none)), "font", "position", "below")
+        colorField(s(R.string.ml_text_color), "font", "color", null, s(R.string.ml_text_color_help))
+        body.addView(ui.switchRow(null, s(R.string.ml_uppercase), null, get("font", "upper") == true) { set("font", "upper", if (it) true else null) }.row.view, ui.lp(top = 8))
 
-        heading("Keys")
-        slider("Corner radius", "key", "radius", 0, 40, 20, " dp")
-        slider("Gap", "key", "gap", 0, 24, 6, " dp")
-        slider("Border", "key", "border", 0, 6, 1, " dp")
-        colorField("Border color", "key", "borderColor", null, "Leave empty for an automatic edge color.")
-        slider("Glow", "key", "glow", 0, 100, 0, "%")
-        slider("Shadow", "key", "shadow", 0, 100, 0, "%")
-        colorField("Key color", "key", "color", null, "Leave empty to use each key's own color.")
-        body.addView(ui.switchRow(null, "Gradient on keys", null, get("key", "gradient") != false) { set("key", "gradient", if (it) null else false) }.row.view, ui.lp(top = 8))
+        heading(s(R.string.ml_keys))
+        slider(s(R.string.ml_corner_radius), "key", "radius", 0, 40, 20, " dp")
+        slider(s(R.string.ml_gap), "key", "gap", 0, 24, 6, " dp")
+        slider(s(R.string.ml_border), "key", "border", 0, 6, 1, " dp")
+        colorField(s(R.string.ml_border_color), "key", "borderColor", null, s(R.string.ml_border_color_help))
+        slider(s(R.string.ml_glow), "key", "glow", 0, 100, 0, "%")
+        slider(s(R.string.ml_shadow), "key", "shadow", 0, 100, 0, "%")
+        colorField(s(R.string.ml_key_color), "key", "color", null, s(R.string.ml_key_color_help))
+        body.addView(ui.switchRow(null, s(R.string.ml_key_gradient), null, get("key", "gradient") != false) { set("key", "gradient", if (it) null else false) }.row.view, ui.lp(top = 8))
 
-        heading("Icons")
-        slider("Icon size", "icon", "size", 16, 64, 30, " dp")
-        colorField("Icon tint", "icon", "tint", null, "Leave empty to match the label color. Image icons are never tinted.")
+        heading(s(R.string.ml_icons))
+        slider(s(R.string.ml_icon_size), "icon", "size", 16, 64, 30, " dp")
+        colorField(s(R.string.ml_icon_tint), "icon", "tint", null, s(R.string.ml_icon_tint_help))
     }
 }

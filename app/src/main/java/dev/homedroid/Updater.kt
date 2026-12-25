@@ -101,7 +101,7 @@ object Updater {
         } catch (_: Exception) {
         }
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Updates", NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, ctx.getString(R.string.updater_channel), NotificationManager.IMPORTANCE_HIGH))
         val tap = PendingIntent.getActivity(ctx, 1, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         nm.notify(
             ALLOW_NOTIFICATION_ID,
@@ -345,14 +345,14 @@ object Updater {
             } catch (_: Exception) {
             }
             val nm = ctx.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Updates", NotificationManager.IMPORTANCE_HIGH))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, ctx.getString(R.string.updater_channel), NotificationManager.IMPORTANCE_HIGH))
             val tap = PendingIntent.getActivity(ctx, 0, confirm, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             nm.notify(
                 NOTIFICATION_ID,
                 Notification.Builder(ctx, CHANNEL)
                     .setSmallIcon(R.drawable.ic_stat)
-                    .setContentTitle("Homedroid update ready")
-                    .setContentText("Tap to install it")
+                    .setContentTitle(ctx.getString(R.string.updater_title))
+                    .setContentText(ctx.getString(R.string.updater_text))
                     .setContentIntent(tap)
                     .setAutoCancel(true)
                     .build(),

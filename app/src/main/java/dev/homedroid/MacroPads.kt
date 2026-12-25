@@ -25,7 +25,7 @@ class MacroPads private constructor(ctx: Context) {
     private val file = AtomicFile(File(ctx.filesDir, "macropads.json"))
     private val workers = ThreadPoolExecutor(2, 2, 30, TimeUnit.SECONDS, SynchronousQueue())
     private val deadlines = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "macro-http-deadlines").apply { isDaemon = true } }
-    private var model = if (file.baseFile.exists()) MacroPadsCore.validate(JSONObject(file.openRead().use { String(it.readBytes(), Charsets.UTF_8) }), assets::has) else MacroPadsCore.starter()
+    private var model = if (file.baseFile.exists()) MacroPadsCore.validate(JSONObject(file.openRead().use { String(it.readBytes(), Charsets.UTF_8) }), assets::has) else MacroPadsCore.starter(ctx)
     init { if (!file.baseFile.exists()) save(model) }
     @Synchronized fun read(): JSONObject = JSONObject(model.toString())
     @Synchronized fun save(value: JSONObject) {

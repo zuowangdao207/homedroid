@@ -59,7 +59,12 @@ class CameraService : Service() {
                     CameraCharacteristics.LENS_FACING_BACK -> "Rear"
                     else -> "External"
                 }
-                JSONObject().put("id", id).put("name", "$facing camera ($id)")
+                val nameRes = when (facing) {
+                    "Front" -> R.string.camera_front_name
+                    "Rear" -> R.string.camera_rear_name
+                    else -> R.string.camera_external_name
+                }
+                JSONObject().put("id", id).put("name", ctx.getString(nameRes, id))
                     .put("flash", c.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true)
                     // The live view is sent as the sensor delivers it; the page rotates (and mirrors) it.
                     .put("rotation", c.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0)

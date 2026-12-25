@@ -359,7 +359,7 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
 
     private fun notifyRequest(peer: Peer, code: String) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Cluster pairing", NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, ctx.getString(R.string.cluster_channel), NotificationManager.IMPORTANCE_HIGH))
         fun action(what: String) = PendingIntent.getBroadcast(
             ctx, (peer.id + what).hashCode(),
             Intent(ctx, ClusterReceiver::class.java).setAction(what).putExtra("id", peer.id),
@@ -367,18 +367,16 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
         )
         val n = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("Add ${peer.name} to your cluster?")
-            .setStyle(Notification.BigTextStyle().bigText(
-                "${peer.name} (${peer.address}) wants to join. Approve only if the other dashboard shows code $code. " +
-                    "A cluster member can fully control this phone."))
-            .setContentText("Code $code · approve only if it matches")
+            .setContentTitle(ctx.getString(R.string.cluster_add_title, peer.name))
+            .setStyle(Notification.BigTextStyle().bigText(ctx.getString(R.string.cluster_add_big, peer.name, peer.address, code)))
+            .setContentText(ctx.getString(R.string.cluster_add_text, code))
             .setTimeoutAfter(ClusterState.PAIR_TIMEOUT)
             .setAutoCancel(true)
             // Approving gives the other phone full control, so a locked phone must be unlocked first (API 31+).
-            .addAction(Notification.Action.Builder(null, "Approve", action(ClusterReceiver.APPROVE)).apply {
+            .addAction(Notification.Action.Builder(null, ctx.getString(R.string.cluster_approve), action(ClusterReceiver.APPROVE)).apply {
                 if (android.os.Build.VERSION.SDK_INT >= 31) setAuthenticationRequired(true)
             }.build())
-            .addAction(Notification.Action.Builder(null, "Reject", action(ClusterReceiver.REJECT)).build())
+            .addAction(Notification.Action.Builder(null, ctx.getString(R.string.cluster_reject), action(ClusterReceiver.REJECT)).build())
             .build()
         nm.notify(notificationId(peer.id), n)
     }

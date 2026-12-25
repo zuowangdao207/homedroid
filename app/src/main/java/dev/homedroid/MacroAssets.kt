@@ -8,7 +8,7 @@ import java.io.File
 import java.util.Base64
 
 /** Local images and fonts for the deck look: one small file each, referenced by id from macropads.json. */
-class MacroAssets private constructor(ctx: Context) {
+class MacroAssets private constructor(private val ctx: Context) {
     companion object {
         @Volatile private var instance: MacroAssets? = null
         fun get(ctx: Context): MacroAssets = instance ?: synchronized(this) { instance ?: MacroAssets(ctx.applicationContext).also { instance = it } }
@@ -24,15 +24,15 @@ class MacroAssets private constructor(ctx: Context) {
 
     /** Stores validated bytes and returns the new asset id. Fonts must also load as a typeface. */
     @Synchronized fun put(kind: String, bytes: ByteArray, name: String = ""): String {
-        require(bytes.isNotEmpty() && bytes.size <= MacroAssetsCore.MAX_BYTES) { "Files must be 1 byte–1 MB" }
+        require(bytes.isNotEmpty() && bytes.size <= MacroAssetsCore.MAX_BYTES) { ctx.getString(R.string.macro_err_file_range) }
         val ext = MacroAssetsCore.extension(kind, bytes) ?: throw IllegalArgumentException(
-            if (kind == "font") "Use a .ttf or .otf font file" else if (kind == "image") "Use a JPEG, PNG or WebP image" else "kind must be image or font")
-        if (files().size >= MacroAssetsCore.MAX_FILES) throw IllegalArgumentException("Too many images and fonts; remove unused ones first")
+            if (kind == "font") ctx.getString(R.string.macro_err_font_type) else if (kind == "image") ctx.getString(R.string.macro_err_image_type) else ctx.getString(R.string.macro_err_kind))
+        if (files().size >= MacroAssetsCore.MAX_FILES) throw IllegalArgumentException(ctx.getString(R.string.macro_err_too_many))
         val id = MacroAssetsCore.newId()
         val target = File(dir, "$id.$ext")
         target.writeBytes(bytes)
         if (kind == "font") try { Typeface.createFromFile(target) ?: error("bad font") } catch (_: Exception) {
-            target.delete(); throw IllegalArgumentException("That file is not a usable font")
+            target.delete(); throw IllegalArgumentException(ctx.getString(R.string.macro_err_bad_font))
         }
         name.trim().take(40).takeIf { it.isNotEmpty() }?.let { File(dir, "$id.name").writeText(it) }
         return id
@@ -59,9 +59,9 @@ class MacroAssets private constructor(ctx: Context) {
     }
     /** Stores the assets embedded by [export]; existing ids are kept. */
     fun import(assets: JSONObject) {
-        require(assets.length() <= MacroAssetsCore.MAX_FILES) { "Too many embedded files" }
+        require(assets.length() <= MacroAssetsCore.MAX_FILES) { ctx.getString(R.string.macro_err_too_many_embedded) }
         assets.keys().forEach { id ->
-            require(MacroAssetsCore.isId(id)) { "Invalid asset id" }
+            require(MacroAssetsCore.isId(id)) { ctx.getString(R.string.macro_err_invalid_id) }
             if (file(id) != null) return@forEach
             val o = assets.getJSONObject(id)
             val bytes = Base64.getDecoder().decode(o.getString("data"))
