@@ -8497,7 +8497,7 @@ function paintReach(el, d) {
 }
 function paintServices(el, d) {
   const {modules: m, deploys, services} = d, running = services.filter(x => x.state === 'running').length, crashing = services.some(x => x.state === 'backoff');
-  const svcText = DASH.locale === 'zh-CN' ? `服务 · ${services.length} 个中 ${running} 个运行中${crashing ? ' · <span style="color:var(--bad)">部分服务反复崩溃</span>' : ''}` : `Services · ${running} of ${services.length} running${crashing ? ' · <span style="color:var(--bad)">some keep crashing</span>' : ''}`;
+  const svcText = (typeof DASH !== 'undefined' && DASH.locale === 'zh-CN') ? `服务 · ${services.length} 个中 ${running} 个运行中${crashing ? ' · <span style="color:var(--bad)">部分服务反复崩溃</span>' : ''}` : `Services · ${running} of ${services.length} running${crashing ? ' · <span style="color:var(--bad)">some keep crashing</span>' : ''}`;
   setHTML($('#ovSvcHead', el), svcText);
   // Name each process after the module or deployment it belongs to.
   const owner = {};
@@ -8781,6 +8781,7 @@ $('#netTools').innerHTML = networkTools.map(([kind, title, ...fields]) => `<div 
   <div class="notice hidden" data-network-fallback>This phone doesn't allow ping from apps; use the TCP check instead. <button class="btn sm" data-act="netTcpOffer" data-kind="${kind}">Use TCP check</button></div>
   <pre class="mono" data-network-output style="background:var(--bg);padding:12px;max-height:260px;overflow:auto;white-space:pre-wrap" aria-live="polite"></pre><div class="hint" data-network-status></div></div>`).join('');
 let networkServer = false, networkNode = null;
+const networkText = (s, ...args) => typeof t === 'function' ? t(s, ...args) : s.replace(/%\d+/g, m => String(args[Number(m.slice(1)) - 1] ?? ''));
 async function renderNetwork() {
   const target = node, d = await api('network');
   if (target !== node || tab !== 'network') return;
@@ -8801,11 +8802,11 @@ async function renderNetwork() {
   if (networkServer) await api('network/server', {method: 'POST', body: {enabled: true}});
   setHTML($('#netPhone'), `${d.ssid ? '<p>Wi-Fi：' + esc(d.ssid) + '</p>' : ''}
     ${d.interfaces.map(i => '<p><b>' + esc(i.name) + '</b> <span class="mono">' + i.addresses.map(esc).join(' · ') + '</span></p>').join('')}
-    <p>${esc(t('Default gateway: %1', d.gateway.join(', ') || t('Unavailable')))}</p><p>${esc(t('DNS: %1', d.dns.join(', ') || t('Unavailable')))}</p>`);
+    <p>${esc(networkText('Default gateway: %1', d.gateway.join(', ') || networkText('Unavailable')))}</p><p>${esc(networkText('DNS: %1', d.dns.join(', ') || networkText('Unavailable')))}</p>`);
   push('rx', d.metrics.rxBps); push('tx', d.metrics.txBps);
-  setHTML($('#netTraffic'), `<p>${esc(t('Whole phone: ↓ %1 · ↑ %2', rate(d.metrics.rxBps), rate(d.metrics.txBps)))}</p>${spark([hist.rx, hist.tx], 10240, ['', 'b'])}`);
+  setHTML($('#netTraffic'), `<p>${esc(networkText('Whole phone: ↓ %1 · ↑ %2', rate(d.metrics.rxBps), rate(d.metrics.txBps)))}</p>${spark([hist.rx, hist.tx], 10240, ['', 'b'])}`);
   $('#netDiscover').disabled = d.discovery.running; $('#netDiscoveryCancel').disabled = !d.discovery.running;
-  setHTML($('#netDevices'), d.discovery.devices.map(x => `<tr><td><span class="mono" translate="no">${esc(x.ip)}</span><div class="hint">${esc(x.name || '')}${x.found ? '' : esc(t(' · not found in this scan'))}</div></td><td>${esc(x.sources.join(', '))}</td><td>${esc(x.ports.join(', ') || t('None observed'))}</td><td>${esc(new Date(x.lastSeen).toLocaleString())}</td></tr>`).join('') || '<tr><td colspan="4">' + esc(t('No devices found yet.')) + '</td></tr>');
+  setHTML($('#netDevices'), d.discovery.devices.map(x => `<tr><td><span class="mono" translate="no">${esc(x.ip)}</span><div class="hint">${esc(x.name || '')}${x.found ? '' : esc(networkText(' · not found in this scan'))}</div></td><td>${esc(x.sources.join(', '))}</td><td>${esc(x.ports.join(', ') || networkText('None observed'))}</td><td>${esc(new Date(x.lastSeen).toLocaleString())}</td></tr>`).join('') || '<tr><td colspan="4">' + esc(networkText('No devices found yet.')) + '</td></tr>');
   for (const j of d.jobs) {
     if (j.kind === 'server') { $('#netServerOutput').textContent = j.output; continue; }
     const box = $(`[data-network-tool="${j.kind}"]`); if (!box) continue;
@@ -8814,13 +8815,13 @@ async function renderNetwork() {
     box.querySelector('[type="submit"]').disabled = j.running;
     box.querySelector('[data-act="netCancel"]').disabled = !j.running;
     box.querySelector('[data-network-fallback]').classList.toggle('hidden', !j.tcpFallback);
-    const status = DASH.locale === 'zh-CN' ? (j.running ? '运行中…' : j.cancelled ? '已停止' : j.error ? '失败：' + j.error : '已完成') : (j.running ? 'Running…' : j.cancelled ? 'Stopped' : j.error ? 'Failed: ' + j.error : 'Finished');
+    const status = (typeof DASH !== 'undefined' && DASH.locale === 'zh-CN') ? (j.running ? '运行中…' : j.cancelled ? '已停止' : j.error ? '失败：' + j.error : '已完成') : (j.running ? 'Running…' : j.cancelled ? 'Stopped' : j.error ? 'Failed: ' + j.error : 'Finished');
     box.querySelector('[data-network-status]').textContent = status + networkResult(j);
   }
   $('#netServer').setAttribute('aria-checked', String(networkServer));
 }
 function networkResult(j) {
-  const r = j.result, zh = DASH.locale === 'zh-CN';
+  const r = j.result, zh = typeof DASH !== 'undefined' && DASH.locale === 'zh-CN';
   if (!r || j.running || j.cancelled || j.error) return '';
   if (j.kind === 'iperf') return zh
     ? ` · 发送 ${r.sentMbps.toFixed(2)} Mbps · 接收 ${r.receivedMbps.toFixed(2)} Mbps${r.error ? ' · ' + r.error : ''}`
@@ -8960,13 +8961,17 @@ const fwBody = rules => ({rules: rules.map(r => ({action: r.action, cidr: r.cidr
 
 // Domains
 const TARGET_TYPES = [{id: 'deploy', name: 'Deployment'}, {id: 'app', name: 'App'}, {id: 'static', name: 'Static folder'}, {id: 'port', name: 'Local port'}];
+function targetText(s, ...args) {
+  if (typeof t === 'function') return t(s, ...args);
+  return s.replace(/%(\d+)/g, (_, n) => String(args[Number(n) - 1] ?? ''));
+}
 function targetLabel(target, deploys = [], apps = []) {
-  if (!target) return t('Not set');
-  if (target.type === 'deploy') { const d = deploys.find(x => x.id === target.id); return d ? t('Deployment %1 (port %2)', d.name, d.port) : t('%1 (missing)', target.id); }
-  if (target.type === 'app') { const a = apps.find(x => x.id === target.id); return t('App %1', a ? a.name : target.id); }
-  if (target.type === 'static') return t('Folder ~/www') + (target.path ? '/' + target.path : '');
-  if (target.type === 'port') return t('Port %1', target.port);
-  return t('Unknown');
+  if (!target) return targetText('Not set');
+  if (target.type === 'deploy') { const d = deploys.find(x => x.id === target.id); return d ? targetText('Deployment %1 (port %2)', d.name, d.port) : targetText('%1 (missing)', target.id); }
+  if (target.type === 'app') { const a = apps.find(x => x.id === target.id); return targetText('App %1', a ? a.name : target.id); }
+  if (target.type === 'static') return targetText('Folder ~/www') + (target.path ? '/' + target.path : '');
+  if (target.type === 'port') return targetText('Port %1', target.port);
+  return targetText('Unknown');
 }
 /** The API target object from a type and the value typed or picked. */
 function makeTarget(type, value) {

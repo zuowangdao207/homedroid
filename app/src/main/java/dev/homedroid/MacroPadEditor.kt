@@ -191,7 +191,7 @@ internal class MacroPadEditor(
         lateinit var picker: TextView
         fun draw(seed: JSONObject) {
             form.removeAllViews(); read = fields(form, seed, depth)
-            if (::picker.isInitialized) picker.text = s(R.string.mp_action_caption, kindName(seed.optString("kind", kind)))
+            picker.text = s(R.string.mp_action_caption, kindName(seed.optString("kind", kind)))
         }
         picker = ui.button(s(R.string.mp_action_caption, kindName(kind)), ButtonKind.Tonal, Icon.Bolt) {
             val sheet = ui.sheet(s(R.string.mp_action_choose))
