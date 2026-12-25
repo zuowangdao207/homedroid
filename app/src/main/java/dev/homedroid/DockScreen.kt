@@ -715,9 +715,9 @@ object DockData {
             val a = Calendar.getInstance().apply { timeInMillis = alarm }
             alarmLabel = DockCore.clockLabel(a.get(Calendar.HOUR_OF_DAY) * 60 + a.get(Calendar.MINUTE), use24h)
             val days = a.get(Calendar.DAY_OF_YEAR) - cal.get(Calendar.DAY_OF_YEAR) + if (a.get(Calendar.YEAR) != cal.get(Calendar.YEAR)) cal.getActualMaximum(Calendar.DAY_OF_YEAR) else 0
-            val day = when (days) { 0 -> str(R.string.dock_ui_today); 1 -> str(R.string.dock_ui_tomorrow); else -> DateFormat.format("EEEE", a).toString() }
+            val day = when (days) { 0 -> ctx.getString(R.string.dock_ui_today); 1 -> ctx.getString(R.string.dock_ui_tomorrow); else -> DateFormat.format("EEEE", a).toString() }
             val inMin = ((alarm - now) / 60_000).coerceAtLeast(0)
-            alarmDetail = if (inMin < 24 * 60) str(R.string.dock_ui_in_duration, day, DockCore.uptime(inMin * 60)) else day
+            alarmDetail = if (inMin < 24 * 60) ctx.getString(R.string.dock_ui_in_duration, day, DockCore.uptime(inMin * 60)) else day
         }
         return DockCore.Snapshot(
             serverActive = ServerService.active,
@@ -739,7 +739,7 @@ object DockData {
             ip = dev.ips.firstOrNull(),
             port = cfg.dashboardPort,
             tailscaleEnabled = cfg.tailscaleEnabled,
-            tailscaleState = if (!ServerService.running) str(R.string.dock_ui_servers_stopped) else tailscale?.first,
+            tailscaleState = if (!ServerService.running) "Stopped" else tailscale?.first,
             tailscalePeersOnline = tailscale?.second ?: 0,
             alarmLabel = alarmLabel, alarmDetail = alarmDetail,
             dateValue = DateFormat.format(DateFormat.getBestDateTimePattern(locale, "EEEd"), cal).toString(),
