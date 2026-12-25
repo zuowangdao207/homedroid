@@ -591,11 +591,11 @@ class ServerService : Service() {
         val install = action == ACTION_INSTALL
         Jobs.begin(
             when (action) {
-                ACTION_INSTALL -> "Installing "
-                ACTION_CLEAR -> "Clearing data of "
-                ACTION_UPDATE -> "Updating "
-                else -> "Removing "
-            } + app.name,
+                ACTION_INSTALL -> getString(R.string.apps_ui_job_installing, app.name)
+                ACTION_CLEAR -> getString(R.string.apps_ui_job_clearing, app.name)
+                ACTION_UPDATE -> getString(R.string.apps_ui_job_updating, app.name)
+                else -> getString(R.string.apps_ui_job_removing, app.name)
+            },
             app.name,
         )
         var restartServices: Set<String> = app.serviceNames.toSet()
@@ -748,7 +748,7 @@ class ServerService : Service() {
         val targets = installed.filter { it.id in requested }
         if (targets.isEmpty()) return
         val alpine = Alpine(this, paths)
-        Jobs.begin("Updating ${targets.size} app${if (targets.size == 1) "" else "s"}")
+        Jobs.begin(getString(R.string.apps_ui_job_updating_count, targets.size))
         val succeeded = mutableListOf<String>()
         val failed = mutableListOf<Pair<String, String>>()
         val apkUpgrade = targets.any { it.update.kind == "apk" }
@@ -773,7 +773,7 @@ class ServerService : Service() {
                     }
                 }
                 targets.forEachIndexed { index, app ->
-                    Jobs.step("Updating (${index + 1}/${targets.size}): ${app.name}", app.name)
+                    Jobs.step(getString(R.string.apps_ui_job_updating_step, index + 1, targets.size, app.name), app.name)
                     val err = if (app.update.kind == "apk" && apkUpgradeError != null) {
                         Jobs.line("Skipped ${app.name}: $apkUpgradeError")
                         apkUpgradeError
