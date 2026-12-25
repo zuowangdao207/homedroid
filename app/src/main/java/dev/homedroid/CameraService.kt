@@ -127,11 +127,11 @@ class CameraService : Service() {
         }
         try {
             val nm = getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "IPCam", NotificationManager.IMPORTANCE_LOW).apply {
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.camera_channel_name), NotificationManager.IMPORTANCE_LOW).apply {
                 setSound(null, null)
                 enableVibration(false)
             })
-            val notification = notification("Camera ready for remote controls")
+            val notification = notification(getString(R.string.camera_camera_ready))
             if (Build.VERSION.SDK_INT >= 30) startForeground(2, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
             else startForeground(2, notification)
             wakeLock = getSystemService(PowerManager::class.java)
@@ -140,9 +140,9 @@ class CameraService : Service() {
             instance = this
             speech = TextToSpeech(this) { speechReady = it == TextToSpeech.SUCCESS }
             monitorWanted = preferences.monitorId?.takeIf { it in manager.cameraIdList }
-            handler.post { runCatching { resumeLive() }.onFailure { fail(it.message ?: "Monitoring could not start") } }
+            handler.post { runCatching { resumeLive() }.onFailure { fail(it.message ?: getString(R.string.camera_monitor_failed)) } }
         } catch (e: Exception) {
-            Jobs.line("Camera could not start: ${e.message}")
+            Jobs.line(getString(R.string.camera_could_not_start, e.message ?: ""))
             stopSelf()
         }
     }
@@ -160,9 +160,9 @@ class CameraService : Service() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 0, Intent(this, CameraService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("Homedroid IPCam").setContentText(text).setContentIntent(open)
+            .setContentTitle(getString(R.string.camera_service_title)).setContentText(text).setContentIntent(open)
             .setOngoing(true).setOnlyAlertOnce(true)
-            .addAction(Notification.Action.Builder(null, "Stop IPCam", stop).build()).build()
+            .addAction(Notification.Action.Builder(null, getString(R.string.camera_stop_action), stop).build()).build()
     }
 
     private fun notifyState(text: String) = getSystemService(NotificationManager::class.java).notify(2, notification(text))
@@ -218,9 +218,9 @@ class CameraService : Service() {
                     }
                     "microphone/start" -> {
                         microphone.start(body.optBoolean("record"))
-                        notifyState("IPCam microphone active")
+                        notifyState(getString(R.string.camera_mic_active))
                     }
-                    "microphone/stop" -> { microphone.stop(); notifyState(if (recording) "Recording video" else "IPCam ready") }
+                    "microphone/stop" -> { microphone.stop(); notifyState(getString(if (recording) R.string.camera_recording_video else R.string.camera_ready_short)) }
                     "stop" -> { finishRecording(); cleanup() }
                     "live/start" -> {
                         val id = body.getString("id")
@@ -257,7 +257,7 @@ class CameraService : Service() {
                                 try { manager.setTorchMode(id, true); torchId = id }
                                 catch (e: Exception) { CameraOwnership.release(this); throw e }
                             }
-                            notifyState(if (torchId == null) "Camera ready for remote controls" else "Camera $id torch on")
+                            notifyState(if (torchId == null) getString(R.string.camera_camera_ready) else getString(R.string.camera_torch_on, id))
                         }
                     }
                     else -> throw IllegalArgumentException("Unknown camera action")
@@ -369,7 +369,7 @@ class CameraService : Service() {
                 surfaces += previewReader!!.surface
             }
             surfaces += surface
-            notifyState(if (video) "Starting video on camera $id" else "Taking photo on camera $id")
+            notifyState(if (video) getString(R.string.camera_starting_video, id) else getString(R.string.camera_taking_photo, id))
             manager.openCamera(id, object : CameraDevice.StateCallback() {
                 override fun onOpened(camera: CameraDevice) {
                     if (generation != token || closing) { camera.close(); return }
@@ -395,7 +395,7 @@ class CameraService : Service() {
                                         recorder!!.start()
                                         recording = true
                                         busy = false
-                                        notifyState("Recording video on camera $id")
+                                        notifyState(getString(R.string.camera_recording_on, id))
                                         checkRecordingSpace(token)
                                     } else {
                                         var captured = false
@@ -512,7 +512,7 @@ class CameraService : Service() {
         recording = false
         busy = false
         liveActive = false
-        if (!closing) notifyState(if (microphone.running) "IPCam microphone active" else "Camera ready for remote controls")
+        if (!closing) notifyState(if (microphone.running) getString(R.string.camera_mic_active) else getString(R.string.camera_camera_ready))
         // A photo or video interrupted the live view: bring it back once the camera is free.
         if (!closing && (liveWanted != null || monitorWanted != null)) handler.post {
             runCatching { resumeLive() }.onFailure { fail(it.message ?: "Camera could not resume") }

@@ -227,7 +227,7 @@ test("language preference only offers shipped catalogues", () => {
   const core = read(path.join(root, "app/src/main/java/dev/homedroid/LocaleCore.kt"));
   const config = read(path.join(root, "app/src/main/java/dev/homedroid/Config.kt"));
   assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, GERMAN, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SIMPLIFIED_CHINESE, SPANISH, RUSSIAN, UKRAINIAN, KOREAN\)/);
-  assert.match(core, /const val DEFAULT = ENGLISH/);
+  assert.match(core, /const val DEFAULT = SIMPLIFIED_CHINESE/);
   assert.match(config, /prefs\.getString\("language", LocaleCore\.DEFAULT\)/);
   assert.ok(fs.existsSync(PT), "values-pt-rBR/strings.xml is missing");
   assert.ok(fs.existsSync(AR), "values-ar/strings.xml is missing");

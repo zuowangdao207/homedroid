@@ -29,7 +29,8 @@ object LocaleCore {
      * or copied into another device.
      */
     const val ARABIC_TAG = "ar-u-nu-latn"
-    const val DEFAULT = ENGLISH
+    /** A fresh install starts in Simplified Chinese; every other shipped language stays one tap away in Settings. */
+    const val DEFAULT = SIMPLIFIED_CHINESE
 
     /** Values stored in [Config.language], in the order the Settings sheet shows them. */
     val offered = listOf(SYSTEM, ENGLISH, GERMAN, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SIMPLIFIED_CHINESE, SPANISH, RUSSIAN, UKRAINIAN, KOREAN)

@@ -812,8 +812,8 @@ test('direct-link paths tolerate percent-encoding', () => {
 test('direct-link copy has the same keys in English, Portuguese, Arabic and Russian, and the menu uses it', () => {
   const catalogue = vm.runInContext(`${soloSlice.slice(soloSlice.indexOf('const directLinkCopy'), soloSlice.indexOf('const directLinkText'))}\ndirectLinkCopy`, vm.createContext({}));
   const keys = Object.keys(catalogue.en).sort();
-  assert.deepEqual(Object.keys(catalogue).sort(), ['ar', 'de', 'en', 'pt-BR', 'ru']);
-  for (const lang of ['pt-BR', 'ar', 'ru', 'de']) assert.deepEqual(Object.keys(catalogue[lang]).sort(), keys, lang);
+  assert.deepEqual(Object.keys(catalogue).sort(), ['ar', 'de', 'en', 'pt-BR', 'ru', 'zh-CN']);
+  for (const lang of ['pt-BR', 'ar', 'ru', 'de', 'zh-CN']) assert.deepEqual(Object.keys(catalogue[lang]).sort(), keys, lang);
   const t = soloContext({pathname: '/', language: 'pt-BR'});
   t.contextmenu({target: {closest: () => t.link('ai')}, preventDefault() {}});
   assert.deepEqual([...t.menus[0].items].map(i => i.label), ['Abrir em nova guia', 'Copiar link direto']);
@@ -1032,7 +1032,7 @@ test('the first apk update that moves Alpine asks first, names the big jumps and
 
   // Every locale of the module copy tables carries the whole dialog; Arabic is right to left.
   const copy = vm.runInContext('ALPINE_MIGRATION_COPY', t.ctx);
-  assert.deepEqual(Object.keys(copy).sort(), ['ar', 'de', 'en', 'pt-BR', 'ru']);
+  assert.deepEqual(Object.keys(copy).sort(), ['ar', 'de', 'en', 'pt-BR', 'ru', 'zh-CN']);
   for (const [loc, c] of Object.entries(copy)) {
     assert.deepEqual(Object.keys(c).sort(), Object.keys(copy.en).sort(), loc);
     assert.deepEqual(Object.keys(c.jump).sort(), ['adguard', 'ffmpeg', 'jellyfin'], loc);

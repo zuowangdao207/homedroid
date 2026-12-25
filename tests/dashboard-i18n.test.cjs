@@ -25,7 +25,7 @@ const tags = s => (String(s).match(/<\/?[a-z0-9]+>/g) || []).sort().join(',');
 const cells = cell => typeof cell === 'string' ? [cell] : Object.values(cell);
 
 test('every catalogue row has one cell per locale, with the same placeholders and markup', () => {
-  assert.deepEqual([...base.DASH_LOCALES], ['pt-BR', 'ar', 'ru', 'de']);
+  assert.deepEqual([...base.DASH_LOCALES], ['pt-BR', 'ar', 'ru', 'de', 'zh-CN']);
   assert.ok(base.DASH_ROWS.length > 800, 'the catalogue is populated');
   const seen = new Set();
   for (const row of base.DASH_ROWS) {
@@ -49,8 +49,9 @@ test('the dashboard language follows the saved choice or the browser, and unknow
   assert.equal(pick('ar-EG'), 'ar'); assert.equal(pick('ru-RU'), 'ru');
   assert.equal(pick('de-DE'), 'de'); assert.equal(pick('de-AT'), 'de'); assert.equal(pick('de_CH'), 'de');
   assert.equal(pick('en-US'), 'en'); assert.equal(pick('fr'), 'en');
-  // No Spanish or Traditional Chinese catalogue yet: they fall back to English instead of a partial page.
-  assert.equal(pick('es-MX'), 'en'); assert.equal(pick('zh-TW'), 'en'); assert.equal(pick('zh-CN'), 'en');
+  // No Spanish catalogue: it falls back to English. Every Chinese browser locale uses the zh-CN catalogue.
+  assert.equal(pick('es-MX'), 'en'); assert.equal(pick('zh-TW'), 'zh-CN'); assert.equal(pick('zh-CN'), 'zh-CN');
+  assert.equal(pick('zh-Hans-SG'), 'zh-CN'); assert.equal(pick('zh-Hant-HK'), 'zh-CN');
   assert.equal(pick('en-US', 'ru'), 'ru'); assert.equal(pick('en-US', 'de'), 'de');
 });
 
@@ -62,6 +63,10 @@ test('t() translates, fills placeholders, falls back to English and picks plural
   assert.equal(load('ru').t('Delete %1?', 'a.txt'), 'Удалить a.txt?');
   assert.equal(load('ar').t('Settings'), 'الإعدادات');
   assert.equal(load('de-DE').t('Save'), 'Speichern');
+  assert.equal(load('zh-CN').t('Save'), '保存');
+  assert.equal(load('zh-CN').t('Delete %1?', 'a.txt'), '删除 a.txt？');
+  assert.equal(load('zh-CN').documentElement.lang, 'zh-CN');
+  assert.equal(load('zh-CN').documentElement.dir, 'ltr');
   assert.equal(load('de-DE').t('Delete %1?', 'a.txt'), 'a.txt löschen?');
   assert.equal(load('ru').t('A phrase nobody translated %1', 3), 'A phrase nobody translated 3');
   const ru = load('ru');
@@ -83,13 +88,16 @@ test('secondary dashboard catalogues resolve German browser locales', () => {
     assert.notEqual(start, -1, name + ' is missing');
     const end = script.indexOf('\n};', start);
     assert.match(script.slice(start, end), /^\s*de\s*:/m, name + ' has no German catalogue');
+    assert.match(script.slice(start, end), /^\s*'zh-CN'\s*:/m, name + ' has no Simplified Chinese catalogue');
   }
   const modulesStart = script.indexOf('const localizedModules = {');
   const modulesEnd = script.indexOf('\n};', modulesStart);
   assert.equal((script.slice(modulesStart, modulesEnd).match(/^\s{4}de\s*:/gm) || []).length, 15, 'all localized module cards have German copy');
+  assert.ok((script.slice(modulesStart, modulesEnd).match(/^\s{4}'zh-CN'\s*:/gm) || []).length >= 28, 'localized module cards have Simplified Chinese copy');
   for (const token of ["ROOT_UI['keep-alive'] = {", 'ROOT_UI.ports = {', "ROOT_UI['repeater-routing'] = {", "ROOT_UI['disks'] = {", 'ROOT_UI.cpu = {', 'ROOT_UI.reboot = {', "ROOT_UI['chroot'] = {"]) {
     const start = script.indexOf(token), copy = script.indexOf('copy: {', start), body = script.indexOf('\n  body', copy);
     assert.match(script.slice(copy, body), /^\s{4}de\s*:/m, token + ' has no German copy');
+    assert.match(script.slice(copy, body), /^\s{4}'zh-CN'\s*:/m, token + ' has no Simplified Chinese copy');
   }
 });
 test('Arabic switches to right to left; other locales stay left to right', () => {

@@ -50,6 +50,81 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
     val prefs = DockPrefs(ctx)
     private val density = ctx.resources.displayMetrics.density
     private fun dp(v: Float) = (v * density).toInt()
+    private fun str(id: Int, vararg args: Any): String = ctx.getString(id, *args)
+    private fun tileLabel(t: DockCore.Tile): String = str(when (t) {
+        DockCore.Tile.SERVER -> R.string.dock_tile_server
+        DockCore.Tile.BATTERY -> R.string.dock_tile_battery
+        DockCore.Tile.CPU -> R.string.dock_tile_cpu
+        DockCore.Tile.RAM -> R.string.dock_tile_ram
+        DockCore.Tile.STORAGE -> R.string.dock_tile_storage
+        DockCore.Tile.NETWORK -> R.string.dock_tile_network
+        DockCore.Tile.UPTIME -> R.string.dock_tile_uptime
+        DockCore.Tile.ADDRESS -> R.string.dock_tile_address
+        DockCore.Tile.TAILSCALE -> R.string.dock_tile_tailscale
+        DockCore.Tile.ALARM -> R.string.dock_tile_alarm
+        DockCore.Tile.DATE -> R.string.dock_tile_date
+    })
+    /** The dock model keeps English constants (they are unit tested); the screen shows them in the phone's language. */
+    private fun localizeTile(t: DockCore.Tile, tt: DockCore.TileText): DockCore.TileText {
+        val value = when (tt.value) {
+            "Online" -> str(R.string.dock_tile_online)
+            "Offline" -> str(R.string.dock_tile_offline)
+            "Starting" -> str(R.string.dock_tile_starting)
+            "Stopped", "Stopped …" -> str(R.string.dock_tile_stopped)
+            "Connected" -> str(R.string.dock_tile_connected)
+            "Sign in" -> str(R.string.dock_tile_sign_in)
+            "Off" -> str(R.string.dock_tile_off)
+            "None" -> str(R.string.dock_tile_none)
+            "Full" -> str(R.string.dock_tile_full)
+            "Charging" -> str(R.string.dock_tile_charging)
+            "On battery" -> str(R.string.dock_tile_on_battery)
+            "Unavailable" -> str(R.string.dock_tile_unavailable)
+            "Measuring…" -> str(R.string.dock_tile_measuring)
+            "Checking…" -> str(R.string.dock_tile_checking)
+            else -> tt.value
+        }
+        var detail = tt.detail
+        val batteryWords = listOf("Charging" to R.string.dock_tile_charging, "Full" to R.string.dock_tile_full, "On battery" to R.string.dock_tile_on_battery)
+        val batteryPrefix = batteryWords.firstOrNull { detail == it.first || detail.startsWith(it.first + " · ") }
+        detail = when {
+            tt.label == "BATTERY" && batteryPrefix != null -> str(batteryPrefix.second) + detail.removePrefix(batteryPrefix.first)
+            detail == "Unavailable" -> str(R.string.dock_tile_unavailable)
+            detail == "Bringing services up" -> str(R.string.dock_tile_bringing_up)
+            detail == "Open the app to start" -> str(R.string.dock_tile_open_app)
+            detail == "No services on" -> str(R.string.dock_tile_no_services)
+            Regex("^(\\d+) of (\\d+) running$").matches(detail) -> {
+                val m = Regex("^(\\d+) of (\\d+) running$").find(detail)!!
+                str(R.string.dock_tile_running_count, m.groupValues[1].toInt(), m.groupValues[2].toInt())
+            }
+            Regex("^(\\d+) needs? attention$").matches(detail) -> {
+                val n = Regex("^(\\d+)").find(detail)!!.groupValues[1].toInt()
+                str(if (n == 1) R.string.dock_tile_need_attention_one else R.string.dock_tile_need_attention_many, n)
+            }
+            tt.label == "CPU" && Regex("^\\d+ cores(?: · .*)?$").matches(detail) -> {
+                val n = Regex("^(\\d+)").find(detail)!!.groupValues[1].toInt()
+                str(R.string.dock_tile_cores, n) + detail.substringAfter("cores")
+            }
+            tt.label == "MEMORY" && Regex("^.+ of .+$").matches(detail) -> {
+                val parts = detail.split(" of ", limit = 2)
+                str(R.string.dock_tile_memory_used, parts[0], parts[1])
+            }
+            tt.label == "STORAGE" && detail.startsWith("free of ") -> str(R.string.dock_storage_free_of, detail.removePrefix("free of "))
+            detail == "since last boot" -> str(R.string.dock_tile_since_boot)
+            detail == "No network connection" -> str(R.string.dock_tile_no_network)
+            Regex("^port (\\d+)$").matches(detail) -> str(R.string.dock_tile_port, detail.removePrefix("port ").toInt())
+            detail == "Not set up" -> str(R.string.dock_tile_not_set_up)
+            Regex("^(\\d+) peers? online$").matches(detail) -> {
+                val n = Regex("^(\\d+)").find(detail)!!.groupValues[1].toInt()
+                str(if (n == 1) R.string.dock_tile_peers_online_one else R.string.dock_tile_peers_online_many, n)
+            }
+            detail == "Approve this phone" -> str(R.string.dock_tile_approve_phone)
+            detail == "Server stopped" -> str(R.string.dock_tile_server_stopped)
+            detail == "Starting" -> str(R.string.dock_tile_starting)
+            detail == "No alarm set" -> str(R.string.dock_tile_no_alarm)
+            else -> detail
+        }
+        return DockCore.TileText(tileLabel(t), value, detail, tt.tone, tt.progress)
+    }
 
     val colors = DockColors()
     private var target = DockColors()
@@ -298,14 +373,15 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
         st.battery = s.battery
         st.charging = s.charging
         st.cpu = if (s.cpuPercent < 0) -1f else (s.cpuPercent / 100).toFloat()
-        st.batteryLine = if (s.battery < 0) "" else "${s.battery}%" + if (s.charging) " · CHARGING" else ""
-        st.serverLine = DockCore.serverLine(s)
+        st.batteryLine = if (s.battery < 0) "" else "${s.battery}%" + if (s.charging) str(R.string.dock_ui_charging_suffix) else ""
+        val server = localizeTile(DockCore.Tile.SERVER, DockCore.tile(DockCore.Tile.SERVER, s))
+        st.serverLine = "${server.value} · ${server.detail}"
         st.ringLine = listOfNotNull(
-            if (s.battery >= 0) "BATTERY ${s.battery}%" else null,
-            if (s.cpuPercent >= 0) "CPU ${s.cpuPercent.toInt()}%" else null,
+            if (s.battery >= 0) "${tileLabel(DockCore.Tile.BATTERY)} ${s.battery}%" else null,
+            if (s.cpuPercent >= 0) "${tileLabel(DockCore.Tile.CPU)} ${s.cpuPercent.toInt()}%" else null,
         ).joinToString(" · ")
         clock.invalidate()
-        for (t in tiles) tileViews[t]?.set(DockCore.tile(t, s))
+        for (t in tiles) tileViews[t]?.set(localizeTile(t, DockCore.tile(t, s)))
         for (t in storage) {
             tileViews["storage:${t.id}"]?.set(DockCore.storageTile(t, s.storageTiles[t.id],
                 { total -> ctx.getString(R.string.dock_storage_free_of, total) }, ctx.getString(R.string.dock_storage_unavailable)))
@@ -327,15 +403,15 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
             setOnClickListener { action(); scheduleHide() }
             controls.addView(this, LinearLayout.LayoutParams(dp(52f), dp(52f)).apply { marginStart = dp(8f) })
         }
-        button(IconButton.MOON, "Night mode") {
+        button(IconButton.MOON, str(R.string.dock_ui_night_mode)) {
             prefs.night = if (night) DockCore.NIGHT_OFF else DockCore.NIGHT_ALWAYS
             applyPrefs()
         }
-        button(IconButton.TUNE, "Customize dock") { openSettings() }
-        button(IconButton.CLOSE, "Close dock") { host.exit() }
+        button(IconButton.TUNE, str(R.string.dock_ui_customize)) { openSettings() }
+        button(IconButton.CLOSE, str(R.string.dock_ui_close)) { host.exit() }
         root.addView(controls, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
 
-        hint.text = "Tap for controls  ·  long-press to customize  ·  swipe down to close"
+        hint.text = str(R.string.dock_ui_hint)
         hint.textSize = 13f
         hint.setTextColor(colors.muted)
         hint.gravity = Gravity.CENTER
@@ -639,9 +715,9 @@ object DockData {
             val a = Calendar.getInstance().apply { timeInMillis = alarm }
             alarmLabel = DockCore.clockLabel(a.get(Calendar.HOUR_OF_DAY) * 60 + a.get(Calendar.MINUTE), use24h)
             val days = a.get(Calendar.DAY_OF_YEAR) - cal.get(Calendar.DAY_OF_YEAR) + if (a.get(Calendar.YEAR) != cal.get(Calendar.YEAR)) cal.getActualMaximum(Calendar.DAY_OF_YEAR) else 0
-            val day = when (days) { 0 -> "Today"; 1 -> "Tomorrow"; else -> DateFormat.format("EEEE", a).toString() }
+            val day = when (days) { 0 -> str(R.string.dock_ui_today); 1 -> str(R.string.dock_ui_tomorrow); else -> DateFormat.format("EEEE", a).toString() }
             val inMin = ((alarm - now) / 60_000).coerceAtLeast(0)
-            alarmDetail = if (inMin < 24 * 60) "$day · in ${DockCore.uptime(inMin * 60)}" else day
+            alarmDetail = if (inMin < 24 * 60) str(R.string.dock_ui_in_duration, day, DockCore.uptime(inMin * 60)) else day
         }
         return DockCore.Snapshot(
             serverActive = ServerService.active,
@@ -663,7 +739,7 @@ object DockData {
             ip = dev.ips.firstOrNull(),
             port = cfg.dashboardPort,
             tailscaleEnabled = cfg.tailscaleEnabled,
-            tailscaleState = if (!ServerService.running) "Stopped" else tailscale?.first,
+            tailscaleState = if (!ServerService.running) str(R.string.dock_ui_servers_stopped) else tailscale?.first,
             tailscalePeersOnline = tailscale?.second ?: 0,
             alarmLabel = alarmLabel, alarmDetail = alarmDetail,
             dateValue = DateFormat.format(DateFormat.getBestDateTimePattern(locale, "EEEd"), cal).toString(),

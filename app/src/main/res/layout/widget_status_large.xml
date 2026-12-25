@@ -102,7 +102,7 @@
                 android:id="@+id/m_battery_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Battery"
+                android:text="@string/widget_metric_battery"
                 android:textSize="11sp"
                 android:textColor="@color/widget_on_surface_variant"
                 android:maxLines="1"
@@ -131,7 +131,7 @@
                 android:id="@+id/m_temp_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Temp"
+                android:text="@string/widget_metric_temp"
                 android:textSize="11sp"
                 android:textColor="@color/widget_on_surface_variant"
                 android:maxLines="1"
@@ -160,7 +160,7 @@
                 android:id="@+id/m_cpu_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="CPU"
+                android:text="@string/dock_tile_cpu"
                 android:textSize="11sp"
                 android:textColor="@color/widget_on_surface_variant"
                 android:maxLines="1"
@@ -189,7 +189,7 @@
                 android:id="@+id/m_ram_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Memory"
+                android:text="@string/widget_metric_memory"
                 android:textSize="11sp"
                 android:textColor="@color/widget_on_surface_variant"
                 android:maxLines="1"
@@ -246,7 +246,7 @@
             android:minWidth="64dp"
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
-            android:text="Dock"
+            android:text="@string/widget_dock"
             android:textColor="@color/widget_on_accent_container"
             android:textSize="13sp" />
 
@@ -265,7 +265,7 @@
             android:minWidth="64dp"
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
-            android:text="Open"
+            android:text="@string/widget_open"
             android:textColor="@color/widget_on_accent"
             android:textSize="13sp" />
     </LinearLayout>

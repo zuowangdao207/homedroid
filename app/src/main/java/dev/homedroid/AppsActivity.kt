@@ -237,21 +237,8 @@ class AppsActivity : MobileActivity() {
         head.addView(pill.view, design.lp(-2, -2, start = Space.SM))
         box.addView(head)
 
-        val description = when (app.id) {
-            "mosquitto" -> getString(R.string.apps_mosquitto_description)
-            "filex" -> getString(R.string.apps_filex_description)
-            "minecraft" -> getString(R.string.apps_minecraft_description)
-            "n8n" -> getString(R.string.apps_n8n_description)
-            "node-red" -> getString(R.string.apps_node_red_description)
-            "romm" -> getString(R.string.apps_romm_description)
-            "fireshare" -> getString(R.string.apps_fireshare_description)
-            "opentubex-sync" -> getString(R.string.apps_opentubex_sync_description)
-            "ytptube" -> getString(R.string.apps_ytptube_description)
-            "opencode" -> getString(R.string.apps_opencode_description)
-            "brightbean" -> getString(R.string.apps_brightbean_description)
-            "holyarrs" -> getString(R.string.apps_holyarrs_description)
-            else -> if (app.custom) app.description else appDescription(app).substringBefore(". ").let { if (it.endsWith('.')) it else "$it." }
-        }
+        val description = if (app.custom) app.description
+            else localizedDescription(app.id) ?: appDescription(app).substringBefore(". ").let { if (it.endsWith('.')) it else "$it." }
         if (description.isNotEmpty()) box.addView(design.text(description, TypeStyle.BodyMedium, p.onSurfaceVariant),
             design.lp(top = Space.SM))
         if (app.custom) box.addView(design.text(getString(R.string.apps_custom_not_isolated), TypeStyle.BodySmall, p.onSurfaceVariant),
@@ -576,12 +563,13 @@ class AppsActivity : MobileActivity() {
         }
     }
 
-    private fun appDescription(app: AppDef): String =
-        when (app.id) {
-            "navidrome" -> getString(R.string.module_navidrome_description)
-            "audiobookshelf" -> getString(R.string.module_audiobookshelf_description)
-            else -> app.description
-        }
+    /** The translated card description for a catalogue app, or null when its strings are not translated yet. */
+    private fun localizedDescription(id: String): String? {
+        val res = resources.getIdentifier("apps_" + id.replace('-', '_') + "_description", "string", packageName)
+        return if (res != 0) getString(res) else null
+    }
+
+    private fun appDescription(app: AppDef): String = localizedDescription(app.id) ?: app.description
 
     private fun storageLabel(app: AppDef): String? =
         when (app.id) {
