@@ -20,7 +20,6 @@
     <string name="widget_action_dashboard">控制台</string>
     <string name="widget_action_starting">启动中…</string>
     <string name="widget_action_start">启动服务器</string>
-    <string name="widget_services">服务</string>
     <string name="widget_cluster_services">集群与服务</string>
     <string name="widget_server_stopped">服务器已停止。启动后即可让应用上线。</string>
     <string name="widget_nothing_running">还没有运行中的服务。请在控制台开启模块。</string>

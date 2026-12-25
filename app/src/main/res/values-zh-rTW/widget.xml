@@ -20,7 +20,6 @@
     <string name="widget_action_dashboard">控制檯</string>
     <string name="widget_action_starting">啟動中…</string>
     <string name="widget_action_start">啟動伺服器</string>
-    <string name="widget_services">服務</string>
     <string name="widget_cluster_services">叢集與服務</string>
     <string name="widget_server_stopped">伺服器已停止。啟動後即可讓應用上線。</string>
     <string name="widget_nothing_running">還沒有執行中的服務。請在控制檯開啟模組。</string>

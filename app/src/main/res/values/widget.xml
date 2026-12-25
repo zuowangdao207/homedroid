@@ -32,7 +32,6 @@
     <string name="widget_action_dashboard">Dashboard</string>
     <string name="widget_action_starting">Starting…</string>
     <string name="widget_action_start">Start server</string>
-    <string name="widget_services">Services</string>
     <string name="widget_cluster_services">Cluster &amp; services</string>
     <string name="widget_server_stopped">The server is stopped. Start it to bring your apps online.</string>
     <string name="widget_nothing_running">Nothing is running yet. Turn on a module in the dashboard.</string>
